@@ -8,3 +8,5 @@ psycopg2-binary  # For PostgreSQL
 mysql-connector-python  # For MySQL
 Flask-SQLAlchemy
 Flask-Migrate
+python-dotenv
+gunicorn

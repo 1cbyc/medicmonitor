@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Fault log{% endblock %}
+{% block content %}
+<main><h1>{% if log %}{{ plural(log|length, 'fault') }}, {{ open_count }} still open{% else %}No faults{% endif %}</h1>
+<p class="lead">Back-to-back fault readings from one device count as one fault. Open faults come first, then the most recent.</p>
+<form class="filter" action="{{ url_for('main.faults') }}"><label for="device">Device</label><select id="device" name="device"><option value="">All devices</option>{% for id in ids %}<option{% if id == chosen %} selected{% endif %}>{{ id }}</option>{% endfor %}</select><button>Show</button></form>
+{% if log %}
+<table class="log" role="table" aria-label="Faults"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Device</th><th scope="col" role="columnheader">Last fault reading</th><th scope="col" role="columnheader">Started</th><th scope="col" role="columnheader" class="num">Readings</th><th scope="col" role="columnheader" class="num">Heart rate, bpm</th><th scope="col" role="columnheader" class="num">Infusion, mL/hr</th></tr></thead><tbody role="rowgroup">
+{% for f in shown %}
+<tr role="row"><th scope="row" role="rowheader"><a href="{{ url_for('main.device', device_id=f.id) }}">{{ f.id }}</a></th>
+<td role="cell">{% if f.open %}<span class="tag">Still in fault</span>{% else %}<span class="unit">Last fault reading </span>{{ clock(f.end, newest) }}{% endif %}</td>
+<td role="cell"><span class="unit">Started </span>{{ clock(f.start, newest) }}</td>
+<td role="cell" class="num">{{ f.count }}<span class="unit"> {{ 'reading' if f.count == 1 else 'readings' }}</span></td>
+<td role="cell" class="num">{{ f.heart }} <span class="unit">bpm</span></td>
+<td role="cell" class="num">{{ f.infusion }} <span class="unit">mL/hr</span></td></tr>
+{% endfor %}
+</tbody></table>
+<p class="note">Showing {{ first + 1 }} to {{ first + shown|length }} of {{ log|length }}, from each device's last 1,000 readings.</p>
+{%- if last > 1 %}<nav class="pages" aria-label="Pages">{% if page > 1 %}<a href="{{ url_for('main.faults', device=chosen or none, page=page - 1) }}">Newer faults</a>{% endif %}{% if page < last %}<a href="{{ url_for('main.faults', device=chosen or none, page=page + 1) }}">Older faults</a>{% endif %}</nav>{% endif %}
+{% else %}
+<p class="lead">{% if chosen %}{{ chosen }} has no recorded faults.{% else %}No faults have been recorded.{% endif %}</p>
+{% endif %}</main>
+{% endblock %}

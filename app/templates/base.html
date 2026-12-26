@@ -1,19 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Medical Device Monitoring System</title>
-<!--    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">-->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} | MedicMonitor</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&amp;display=swap">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css', v=2) }}">
 </head>
 <body>
-    <nav>
-        <a href="{{ url_for('dashboard') }}">Dashboard</a>
-        <a href="{{ url_for('alerts') }}">Alerts</a>
-    </nav>
-    <div class="content">
-        {% block content %}{% endblock %}
-    </div>
+<header class="top"><a class="brand" href="{{ url_for('main.dashboard') }}">MedicMonitor</a><nav aria-label="Main">
+{%- for endpoint, label, also in [('main.dashboard', 'Devices', 'main.device'), ('main.faults', 'Fault log', '')] -%}
+<a href="{{ url_for(endpoint) }}"{% if request.endpoint in (endpoint, also) %} aria-current="page"{% endif %}>{{ label }}</a>
+{%- endfor %}</nav></header>
+{% block content %}{% endblock %}
+<footer>{% if simulated %}These are simulated readings, not a live feed. {% endif %}{% if newest %}Latest reading {{ day(newest) }} {{ newest.year }}, {{ newest.strftime('%H:%M:%S') }} UTC.{% endif %}</footer>
+{% block script %}{% endblock %}
 </body>
 </html>

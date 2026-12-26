@@ -163,7 +163,11 @@ cython_debug/
 
 commit.py
 
-config.py
+# Cloudflare Worker
+node_modules/
+.wrangler/
+.dev.vars
+
 
 # do not ignore migrations folder cause of the db changes i want to track
 !migrations/

@@ -1,34 +1,40 @@
 import unittest
-import pandas as pd
-from app.data_processing import load_data, preprocess_data # just trying to make sure this path is correct
+from datetime import datetime
+
+from app.monitoring import natural, parse_reading, scale
+
+GOOD = {'device_id': 'device_1', 'heart_rate': 80, 'infusion_rate': 2, 'status': 'OK', 'timestamp': '2026-12-26 10:00:00'}
 
 
-class TestDataProcessing(unittest.TestCase):
+class TestParseReading(unittest.TestCase):
 
-    def setUp(self):
-        # this will create a sample CSV file for testing
-        data = {
-            'device_id': ['device_1', 'device_2', 'device_1'],
-            'timestamp': ['2024-08-05 12:00:00', '2024-08-05 12:01:00', '2024-08-05 12:02:00'],
-            'status': ['OK', 'FAULT', 'FAULT'],
-            'heart_rate': [75, 80, 78],
-            'infusion_rate': [1.5, 2.0, 1.8]
-        }
-        df = pd.DataFrame(data)
-        df.to_csv('data/test_data.csv', index=False)
+    def test_good_reading(self):
+        reading, error = parse_reading(GOOD)
+        self.assertIsNone(error)
+        self.assertEqual(reading['timestamp'], datetime(2026, 12, 26, 10))
 
-    def test_load_data(self):
-        df = load_data('data/test_data.csv')
-        self.assertEqual(df.shape[0], 3)
+    def test_times_become_utc(self):
+        reading, _ = parse_reading({**GOOD, 'timestamp': '2026-12-26T12:00:00+02:00'})
+        self.assertEqual(reading['timestamp'], datetime(2026, 12, 26, 10))
 
-    def test_preprocess_data(self):
-        df = load_data('data/test_data.csv')
-        processed_df = preprocess_data(df)
-        self.assertIn('heart_rate_normalized', processed_df.columns)
-
-    def tearDown(self):
-        os.remove('data/test_data.csv')
+    def test_bad_readings_are_refused(self):
+        for change in ({'device_id': ''}, {'device_id': '<script>'}, {'heart_rate': '70'}, {'heart_rate': -1},
+                       {'heart_rate': True}, {'infusion_rate': 'x'}, {'status': 'BROKEN'},
+                       {'timestamp': 'yesterday'}, {'timestamp': '2026-13-45 10:00:00'}):
+            with self.subTest(change):
+                self.assertIsNotNone(parse_reading({**GOOD, **change})[1])
+        self.assertIsNotNone(parse_reading([])[1])
 
 
-if __name__ == "__main__":
+class TestDisplayHelpers(unittest.TestCase):
+
+    def test_device_10_sorts_after_device_2(self):
+        self.assertEqual(sorted(['device_10', 'device_2', 'pump'], key=natural), ['device_2', 'device_10', 'pump'])
+
+    def test_scale(self):
+        self.assertEqual(scale([42, 137])[2], [60, 80, 100, 120])
+        self.assertTrue(scale([5, 5])[2])
+
+
+if __name__ == '__main__':
     unittest.main()

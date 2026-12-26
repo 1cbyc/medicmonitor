@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}{{ device.id }}{% endblock %}
+{% block content %}
+<nav class="picker" aria-label="Choose a device">
+{%- for id in ids %}<a href="{{ url_for('main.device', device_id=id) }}"{% if id == device.id %} aria-current="page"{% endif %}>{{ id }}</a>{% endfor -%}
+</nav>
+<section class="band{% if device.in_fault %} alarm{% endif %}"><h1>{{ device.id }}</h1><p class="lead">{{ 'In fault' if device.in_fault else 'OK' }} since {% if device.since_is_cut %}before {% endif %}{{ clock(device.since, newest) }}. {{ device.faults }} of its last {{ plural(device.readings|length, 'reading') }} {{ 'was a fault' if device.faults == 1 else 'were faults' }}. <a href="{{ url_for('main.faults', device=device.id) }}">See its faults</a></p></section>
+<main>
+{%- for p in chart.plots %}
+{%- if p.empty %}<section class="chart"><h2>{{ p.title }}</h2><p>This device has not sent any {{ p.title|lower }} readings.</p></section>
+{%- else %}<section class="chart"><div class="chart-head"><h2>{{ p.title }}</h2><span data-readout>Latest <b>{{ p.latest }}</b> {{ p.unit }}</span></div>
+<div class="plot" tabindex="0" role="group" aria-label="{{ p.title }} chart. Use the left and right arrow keys to read values." data-key="{{ p.key }}" data-unit="{{ p.unit }}"><svg aria-hidden="true" viewBox="0 0 1000 {{ chart.height }}" preserveAspectRatio="none"><path class="shade" d="{{ chart.shade }}"/><path class="grid" d="{{ p.grid }}"/><path class="trace" d="{{ p.path }}"/></svg>
+{%- for t in p.ticks %}<span class="tick" aria-hidden="true" style="top:{{ t.top }}px">{{ t.label }}</span>{% endfor %}</div></section>
+{%- endif %}
+{% endfor -%}
+<div class="axis">{% for t in chart.axis %}<span>{{ t }}</span>{% endfor %}</div>
+<p class="note">Shaded periods are fault readings.</p>
+<details><summary>Show these readings as a table</summary><table class="readings" role="table" aria-label="Readings"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Time</th><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader" class="num">Heart rate, bpm</th><th scope="col" role="columnheader" class="num">Infusion, mL/hr</th></tr></thead><tbody role="rowgroup">
+{% for r in device.readings|reverse %}
+<tr role="row"><th scope="row" role="rowheader">{{ clock(r.timestamp, newest) }}</th><td role="cell">{% if r.status == 'FAULT' %}<span class="tag">Fault</span>{% else %}OK{% endif %}</td><td role="cell" class="num">{{ r.heart_rate }} <span class="unit">bpm</span></td><td role="cell" class="num">{{ rate(r.infusion_rate) }} <span class="unit">mL/hr</span></td></tr>
+{% endfor %}
+</tbody></table></details>
+<script type="application/json" id="readings-data">{{ chart.points|tojson }}</script></main>
+{% endblock %}
+{% block script %}<script src="{{ url_for('static', filename='js/chart.js') }}" defer></script>{% endblock %}

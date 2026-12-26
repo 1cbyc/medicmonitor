@@ -2,105 +2,68 @@
 
 # The Nsisong Medical Device Monitoring and Alert System
 
-## Overview
+MedicMonitor shows the state of medical devices such as heart monitors and infusion pumps, keeps a log of their faults, and sends an email when a device goes into fault. It runs at [medicmonitor.nsisong.com](https://medicmonitor.nsisong.com/).
 
-Welcome to the Nsisong Medical Device Monitoring System. This guide will help you navigate the dashboard, understand alerts, and view historical data. The Nsisong Medical Device Monitoring and Alert System is designed to monitor the status of medical devices (e.g., heart monitors, infusion pumps) and alert healthcare providers of any malfunctions. It includes real-time data collection, analysis, and fault detection, with a user-friendly web interface for monitoring device status. web system to monitor the status of medical devices and alert healthcare providers of any malfunctions. live @ medicmonitor.nsisong.com)
+The readings on the site are simulated. It is not connected to real devices.
 
+## Pages
 
-## Dashboard Navigation
-- **Real-Time Data**: View real-time graphs of device metrics.
-- **Historical Data**: Access and analyze historical data from the "Historical" section.
+- **Devices** (`/`): every device with its state, latest readings and last 100 readings. Devices in fault come first.
+- **One device** (`/device/device_1`): heart rate and infusion rate over time, with fault periods shaded.
+- **Fault log** (`/faults`): back-to-back fault readings from one device count as one fault.
 
-## Alerts
-- **Understanding Alerts**: Alerts are displayed when a device status is flagged as "FAULT."
+## Two versions of the app
 
-## Historical Data
-- **Viewing Historical Data**: Navigate to the "Historical" tab to view past data trends.
+| | Live site | Flask app |
+| --- | --- | --- |
+| Code | `worker/` | `app/` |
+| Runs on | Cloudflare Workers | Any machine with Python |
+| Database | Cloudflare D1 | PostgreSQL |
 
-## Setup Instructions
-1. Clone the repository.
-2. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
+Both show the same pages and share `static/`. The rules for faults, charts and incoming readings are in `worker/src/data.js` and `worker/src/pages.js` for the live site, and in `app/monitoring.py` for Flask. Change them together.
 
-## Features
+## Run the Flask app
 
-- Real-time data collection and simulation
-- Fault detection and alert system
-- Interactive dashboard with real-time graphs and historical data views
-- Responsive design for various devices
+```bash
+python -m venv venv
+venv/bin/pip install -r requirements.txt
+cp .env-example .env        # then fill in the database address
+venv/bin/python init_db.py  # creates or updates the tables and loads the simulated readings
+venv/bin/python run.py
+```
 
-## Project Structure
+## Run and deploy the live site
 
-medical_device_monitor/
-├── app/
-│ ├── init.py
-│ ├── routes.py
-│ └── templates/
-│ ├── base.html
-│ ├── dashboard.html
-│ ├── historical.html
-│ └── status.html
-├── data/
-│ ├── devices.csv
-│ └── simulated_data.csv
-├── static/
-│ ├── css/
-│ ├── js/
-│ └── images/
-├── tests/
-│ ├── test_data_processing.py
-│ ├── test_fault_detection.py
-│ └── test_web_interface.py
-├── venv/
-├── requirements.txt
-└── run.py
+```bash
+cd worker
+npm install
+npx wrangler d1 execute medicmonitor-db --local --file schema.sql
+npm run dev
+npm run deploy
+```
 
+## Send readings
 
-### **Directory Details**
+```bash
+curl https://medicmonitor.nsisong.com/api/readings \
+  -H "Authorization: Bearer $INGEST_TOKEN" \
+  -d '{"device_id": "device_1", "heart_rate": 72, "infusion_rate": 2.5, "status": "OK"}'
+```
 
-- **`app/`**: Contains the core Flask application code and templates.
-  - **`__init__.py`**: Initializes the Flask application and sets up configurations.
-  - **`routes.py`**: Defines the routes and views for the web application.
-  - **`templates/`**: Contains HTML templates used for rendering the web pages.
-    - **`base.html`**: Base template for other HTML files.
-    - **`dashboard.html`**: Template for the dashboard view.
-    - **`historical.html`**: Template for viewing historical data.
-    - **`status.html`**: Template for displaying device status.
+`status` is `OK` or `FAULT`. `timestamp` is optional and is read as UTC unless it names a time zone.
 
-- **`data/`**: Stores data files used by the application.
-  - **`devices.csv`**: Contains information about medical devices.
-  - **`simulated_data.csv`**: Contains simulated data for testing purposes.
+Readings are refused until a token is set: `npx wrangler secret put INGEST_TOKEN` for the live site, or `INGEST_TOKEN` in `.env` for Flask.
 
-- **`static/`**: Holds static files such as CSS, JavaScript, and images.
-  - **`css/`**: Directory for CSS stylesheets.
-  - **`js/`**: Directory for JavaScript files.
-  - **`images/`**: Directory for image files.
+## Fault emails
 
-- **`tests/`**: Contains unit and integration tests for the application.
-  - **`test_data_processing.py`**: Tests for data processing functions.
-  - **`test_fault_detection.py`**: Tests for fault detection algorithms.
-  - **`test_web_interface.py`**: Tests for web interface functionality.
+One email goes out when a device changes from OK to fault, not one for every fault reading.
 
-- **`venv/`**: Virtual environment directory (do not modify or delete this directory).
+- **Flask:** fill in the five email settings in `.env`.
+- **Live site:** set up a sending domain in Cloudflare Email Service, add a `send_email` binding named `EMAIL` to `worker/wrangler.jsonc`, and set `ALERT_FROM` and `ALERT_TO`.
 
-- **`requirements.txt`**: Lists the Python packages required for the project.
+## Tests
 
-- **`run.py`**: Entry point for running the Flask application.
-
-## Code Structure
-
-- `app/`: Contains the Flask application and templates.
-- `data/`: Data files and simulated data.
-- `static/`: Static files like CSS and JS.
-- `tests/`: Unit and integration tests.
-- `data/`: 
-- `alert_system/`: 
-
-## Contributing
-
-- Fork the repository.
-- Create a feature branch.
-- Submit a pull request with a detailed description of changes.
-
-This `README.md` should give users and developers clear guidance on setting up, using, and contributing to the Medical Device Monitoring and Alert System. If you need further adjustments, just let me know!
+```bash
+venv/bin/python -m unittest discover -s tests -t . -p "*test*.py"
+cd worker && npm test
+```

@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "medicmonitor",
+  "account_id": "66325b84ab3d7f68924034bdf5227e65",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-26",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  // The stylesheet and chart script are shared with the Flask app and bundled in as text.
+  "rules": [
+    { "type": "Text", "globs": ["**/static/css/*.css", "**/static/js/*.js"], "fallthrough": true }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "medicmonitor-db",
+      "database_id": "97fdfeb5-8f39-4f09-9034-02de2534af7d"
+    }
+  ],
+  "vars": {
+    // Set to "false" once real devices are sending readings.
+    "SIMULATED": "true"
+  },
+  "routes": [
+    {
+      "pattern": "medicmonitor.nsisong.com",
+      "custom_domain": true
+    }
+  ]
+}

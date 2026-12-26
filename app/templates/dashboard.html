@@ -1,14 +1,30 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard</title>
-</head>
-<body>
-    <h1>Device Dashboard</h1>
-    <div id="graph-container">
-        {{ graph_html|safe }}
-    </div>
-</body>
-</html>
+{% extends 'base.html' %}
+{% block title %}Devices{% endblock %}
+{% block content %}
+{% if not devices %}
+<section class="band"><h1>No readings yet</h1><p class="lead">Devices appear here once they send their first reading.</p></section>
+{% else %}
+{% set bad = devices|selectattr('in_fault')|list %}
+<section class="band{% if bad %} alarm{% endif %}"><h1>
+{%- if bad %}{{ bad|length }} of {{ plural(devices|length, 'device') }} in fault
+{%- elif devices|length == 1 %}1 device, OK
+{%- else %}All {{ devices|length }} devices OK{% endif -%}
+</h1><p class="lead">
+{%- if bad %}<a href="{{ url_for('main.device', device_id=bad[0].id) }}">{{ bad[0].id }}</a> has been in fault longest, since {% if bad[0].since_is_cut %}before {% endif %}{{ clock(bad[0].since, newest) }}.
+{%- else %}No device is in fault right now.{% endif -%}
+</p></section>
+<main><table class="board" role="table" aria-label="Devices"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Device</th><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader" class="num">Heart rate, bpm</th><th scope="col" role="columnheader" class="num">Infusion, mL/hr</th><th scope="col" role="columnheader" class="tape">Last 100 readings, oldest to newest</th><th scope="col" role="columnheader" class="num">Faults in 100</th></tr></thead>
+<tbody role="rowgroup">
+{% for d in devices %}
+{% set tape = d.tape() %}
+<tr role="row"><th scope="row" role="rowheader"><a href="{{ url_for('main.device', device_id=d.id) }}">{{ d.id }}</a></th>
+<td role="cell" class="state">{% if d.in_fault %}<span class="tag">Fault</span><span class="since">since {% if d.since_is_cut %}before {% endif %}{{ clock(d.since, newest) }}</span>{% else %}OK{% endif %}</td>
+<td role="cell" class="num"><span class="big">{{ d.latest.heart_rate }}</span> <span class="unit">bpm</span></td>
+<td role="cell" class="num"><span class="big">{{ rate(d.latest.infusion_rate) }}</span> <span class="unit">mL/hr</span></td>
+<td role="cell" class="tape"><svg role="img" aria-label="{{ d.faults }} of the last {{ plural(d.readings|length, 'reading') }} were faults" viewBox="0 0 {{ tape.width }} 26" preserveAspectRatio="none"><path class="bad" d="{{ tape.bad }}"/><path class="good" d="{{ tape.good }}"/></svg></td>
+<td role="cell" class="num count">{{ d.faults }}<span class="unit"> of {{ plural(d.readings|length, 'reading') }} were faults</span></td></tr>
+{% endfor %}
+</tbody></table>
+<p class="note">Tall red bars are fault readings. Low grey bars are OK.</p></main>
+{% endif %}
+{% endblock %}
